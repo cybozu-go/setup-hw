@@ -4,8 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
-
-	"github.com/cybozu-go/well"
+	"os/exec"
 )
 
 func downloadUpdaters(ctx context.Context, urls, files []string) error {
@@ -15,12 +14,12 @@ func downloadUpdaters(ctx context.Context, urls, files []string) error {
 
 	for i, u := range urls {
 		f := files[i]
-		cmd := well.CommandContext(ctx, "/usr/bin/curl", "-sSfo", f, u)
+		cmd := exec.CommandContext(ctx, "/usr/bin/curl", "-sSfo", f, u)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		err := cmd.Run()
 		if err != nil {
-			return err
+			return fmt.Errorf("failed to download %s: %w", f, err)
 		}
 	}
 
