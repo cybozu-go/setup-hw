@@ -24,8 +24,7 @@ const (
 )
 
 func racadm(ctx context.Context, args ...string) (string, error) {
-	cmd := well.CommandContext(ctx, racadmPath, args...)
-	out, err := cmd.Output()
+	out, err := lib.CommandOutput(ctx, racadmPath, args...)
 	if err != nil {
 		return "", err
 	}
@@ -35,8 +34,7 @@ func racadm(ctx context.Context, args ...string) (string, error) {
 func racadmRetry(ctx context.Context, args ...string) error {
 	retries := 0
 RETRY:
-	cmd := well.CommandContext(ctx, racadmPath, args...)
-	err := cmd.Run()
+	_, err := lib.CommandOutput(ctx, racadmPath, args...)
 	if err == nil {
 		time.Sleep(1 * time.Second)
 		return nil
@@ -98,11 +96,9 @@ RETRY:
 //	Enabled
 
 func racadmGetConfig(ctx context.Context, key string) (string, error) {
-	cmd := well.CommandContext(ctx, racadmPath, "get", key)
-	cmd.Severity = log.LvDebug
-	out, err := cmd.Output()
+	out, err := lib.CommandOutput(ctx, racadmPath, "get", key)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("failed to get %s: %w", key, err)
 	}
 
 	return parseRacadmGetOutput(string(out), key)
@@ -188,11 +184,9 @@ func uncommentReadOnly(out, key string) string {
 // use 'racadmGetConfig()'.
 
 func racadmGetConfigs(ctx context.Context, key string) (map[string]string, error) {
-	cmd := well.CommandContext(ctx, racadmPath, "get", key)
-	cmd.Severity = log.LvDebug
-	out, err := cmd.Output()
+	out, err := lib.CommandOutput(ctx, racadmPath, "get", key)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to get %s: %w", key, err)
 	}
 
 	return parseRacadmGetOutputs(out, key)
@@ -230,7 +224,7 @@ func racadmSetConfig(ctx context.Context, key, value string) (bool, error) {
 
 	err = racadmRetry(ctx, "set", key, value)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("failed to set %s: %w", key, err)
 	}
 	return true, nil
 }
@@ -294,15 +288,22 @@ func waitKeys(product lib.Product) []string {
 
 func iDRACWait(ctx context.Context, product lib.Product) error {
 	log.Info("waiting iDRAC...", nil)
+	var lastErr error
 	for i := 0; i < 60; i++ {
-		out, _ := racadm(ctx, "get", "iDRAC.Info.Name")
+		out, err := racadm(ctx, "get", "iDRAC.Info.Name")
+		if err != nil {
+			lastErr = fmt.Errorf("failed to get iDRAC.Info.Name: %w", err)
+			goto NOTREADY
+		}
 		if !strings.Contains(out, "Name=iDRAC") {
+			lastErr = fmt.Errorf("unexpected output for iDRAC.Info.Name: %q", strings.TrimSpace(out))
 			goto NOTREADY
 		}
 
 		for _, key := range waitKeys(product) {
 			_, err := racadmGetConfig(ctx, key)
 			if err != nil {
+				lastErr = err
 				goto NOTREADY
 			}
 		}
@@ -316,7 +317,7 @@ func iDRACWait(ctx context.Context, product lib.Product) error {
 		}
 	}
 
-	return errors.New("giving up waiting for iDRAC")
+	return fmt.Errorf("giving up waiting for iDRAC: %w", lastErr)
 }
 
 type dellConfigurator struct {
@@ -342,7 +343,7 @@ func (dc *dellConfigurator) Run(ctx context.Context) error {
 
 	out, err := racadm(ctx, "jobqueue", "view")
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to view job queue: %w", err)
 	}
 	if strings.Contains(out, "Status=Scheduled") {
 		dc.queued = true
@@ -364,7 +365,7 @@ func (dc *dellConfigurator) Run(ctx context.Context) error {
 
 	if dc.queued {
 		if _, err = racadm(ctx, "jobqueue", "create", "BIOS.Setup.1-1"); err != nil {
-			return err
+			return fmt.Errorf("failed to create job queue: %w", err)
 		}
 	}
 
@@ -532,7 +533,10 @@ func (dc *dellConfigurator) configFanSpeed(ctx context.Context) error {
 		return nil
 	}
 
-	return racadmRetry(ctx, "set", key, "0")
+	if err := racadmRetry(ctx, "set", key, "0"); err != nil {
+		return fmt.Errorf("failed to set %s: %w", key, err)
+	}
+	return nil
 }
 
 func (dc *dellConfigurator) configiDRAC(ctx context.Context) error {
@@ -647,7 +651,11 @@ func (dc *dellConfigurator) configIPMI(ctx context.Context) error {
 	if value == "Enabled" {
 		return nil
 	}
-	return racadmRetry(ctx, "set", key, "1")
+
+	if err := racadmRetry(ctx, "set", key, "1"); err != nil {
+		return fmt.Errorf("failed to set %s: %w", key, err)
+	}
+	return nil
 }
 
 func (dc *dellConfigurator) configTimeServer(ctx context.Context) error {

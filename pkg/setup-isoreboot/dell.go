@@ -7,13 +7,13 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/cybozu-go/well"
+	"github.com/cybozu-go/setup-hw/lib"
 )
 
 const idracadm7Path = "/usr/bin/racadm"
 
 func setupDell(ctx context.Context, url string) error {
-	err := well.CommandContext(ctx, idracadm7Path, "vmdisconnect").Run()
+	_, err := lib.CommandOutput(ctx, idracadm7Path, "vmdisconnect")
 	// we cannot use exit status to detect errors because `idracadm7 vmdisconnect` returns nonzero status if it is not connected.
 	var exitError *exec.ExitError
 	if err != nil && !errors.As(err, &exitError) {
@@ -21,7 +21,7 @@ func setupDell(ctx context.Context, url string) error {
 	}
 
 	// `idracadm7 remoteimage -d` returns zero if the remote image is not connected.
-	err = well.CommandContext(ctx, idracadm7Path, "remoteimage", "-d").Run()
+	_, err = lib.CommandOutput(ctx, idracadm7Path, "remoteimage", "-d")
 	if err != nil {
 		return fmt.Errorf("racadm remoteimage -d failed: %w", err)
 	}
@@ -29,17 +29,17 @@ func setupDell(ctx context.Context, url string) error {
 	// if `idracadm7 remoteimage -c` is executed immediately after disconnecting, it will fail.
 	time.Sleep(time.Second * 5)
 
-	err = well.CommandContext(ctx, idracadm7Path, "remoteimage", "-c", "-l", url).Run()
+	_, err = lib.CommandOutput(ctx, idracadm7Path, "remoteimage", "-c", "-l", url)
 	if err != nil {
 		return fmt.Errorf("racadm remoteimage -c failed: %w", err)
 	}
 
-	err = well.CommandContext(ctx, idracadm7Path, "set", "iDRAC.VirtualMedia.BootOnce", "1").Run()
+	_, err = lib.CommandOutput(ctx, idracadm7Path, "set", "iDRAC.VirtualMedia.BootOnce", "1")
 	if err != nil {
 		return fmt.Errorf("racadm set BootOnce failed: %w", err)
 	}
 
-	err = well.CommandContext(ctx, idracadm7Path, "set", "iDRAC.ServerBoot.FirstBootDevice", "VCD-DVD").Run()
+	_, err = lib.CommandOutput(ctx, idracadm7Path, "set", "iDRAC.ServerBoot.FirstBootDevice", "VCD-DVD")
 	if err != nil {
 		return fmt.Errorf("racadm set FirstBootDevice failed: %w", err)
 	}
