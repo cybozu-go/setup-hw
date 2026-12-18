@@ -9,13 +9,11 @@ import (
 	"path/filepath"
 
 	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
 
 	"github.com/cybozu-go/setup-hw/lib"
 )
 
 func main() {
-	well.LogConfig{}.Apply()
 	ctx := context.Background()
 
 	vendor, err := lib.DetectVendor()

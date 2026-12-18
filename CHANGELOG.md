@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Remove the dependency on github.com/cybozu-go/well
+
+### Removed
+
+- Remove `--logfile`, `--loglevel`, and `--logformat` from monitor-hw and collector
+
 ## [1.34.0] - 2026-11-24
 
 ### Changed
