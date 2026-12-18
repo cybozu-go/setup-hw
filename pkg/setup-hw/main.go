@@ -1,8 +1,11 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/cybozu-go/log"
 	"github.com/cybozu-go/well"
@@ -29,7 +32,7 @@ func main() {
 		log.ErrorExit(err)
 	}
 
-	var setup func(*config.AddressConfig, *config.UserConfig) (bool, error)
+	var setup func(context.Context, *config.AddressConfig, *config.UserConfig) (bool, error)
 	switch vendor {
 	case lib.QEMU:
 		setup = setupQEMU
@@ -39,7 +42,9 @@ func main() {
 		log.ErrorExit(errors.New("unsupported vendor hardware"))
 	}
 
-	reboot, err := setup(ac, uc)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	reboot, err := setup(ctx, ac, uc)
+	stop()
 	if err != nil {
 		log.ErrorExit(err)
 	}

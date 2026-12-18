@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
 	"gopkg.in/ini.v1"
 
 	"github.com/cybozu-go/setup-hw/config"
@@ -874,7 +873,7 @@ func (dc *dellConfigurator) configWebServer(ctx context.Context) error {
 }
 
 // setupDell configures BIOS and iDRAC for Dell servers.
-func setupDell(ac *config.AddressConfig, uc *config.UserConfig) (bool, error) {
+func setupDell(ctx context.Context, ac *config.AddressConfig, uc *config.UserConfig) (bool, error) {
 	_, err := os.Stat(racadmPath)
 	if err != nil {
 		return false, err
@@ -884,9 +883,7 @@ func setupDell(ac *config.AddressConfig, uc *config.UserConfig) (bool, error) {
 		addressConfig: ac,
 		userConfig:    uc,
 	}
-	well.Go(configurator.Run)
-	well.Stop()
-	err = well.Wait()
+	err = configurator.Run(ctx)
 	if err != nil {
 		return false, err
 	}
