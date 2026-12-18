@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os/signal"
+	"syscall"
 
 	"github.com/cybozu-go/log"
 	"github.com/cybozu-go/well"
@@ -97,21 +99,15 @@ var rootCmd = &cobra.Command{
 			return errors.New("unsupported vendor hardware")
 		}
 
-		if err := startExporter(ruleGetter, client); err != nil {
-			return err
-		}
-
-		well.Stop()
-		if err := well.Wait(); err != nil && !well.IsSignaled(err) {
-			return err
-		}
-		return nil
+		return startExporter(cmd.Context(), ruleGetter, client)
 	},
 }
 
 // Execute executes monitor-hw
 func Execute() {
-	err := rootCmd.Execute()
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	err := rootCmd.ExecuteContext(ctx)
+	stop()
 	if err != nil {
 		log.ErrorExit(err)
 	}
