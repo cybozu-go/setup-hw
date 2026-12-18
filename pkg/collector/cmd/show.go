@@ -98,10 +98,7 @@ var showCmd = &cobra.Command{
 			return err
 		}
 		_, err = os.Stdout.Write(out)
-		if err != nil {
-			return err
-		}
-		return nil
+		return err
 	},
 }
 
