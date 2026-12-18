@@ -45,13 +45,16 @@ func TestStartExporterListenError(t *testing.T) {
 
 	ruleGetter, client := setupExporterTest(t, l.Addr().String())
 
-	// If the listen failure did not stop the collector, startExporter would
-	// only return nil when this timeout expires.
+	// The listen failure must stop the collector before the parent timeout,
+	// rather than relying on that timeout to unblock startExporter.
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	if err := startExporter(ctx, ruleGetter, client); err == nil {
 		t.Fatal("startExporter should fail when the address is in use")
+	}
+	if ctx.Err() != nil {
+		t.Fatal("startExporter did not stop before the parent context expired:", ctx.Err())
 	}
 }
 
