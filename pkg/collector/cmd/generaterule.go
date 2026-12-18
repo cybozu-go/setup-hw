@@ -2,14 +2,12 @@ package cmd
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"os"
 	"regexp"
 	"sort"
 	"strings"
 
-	"github.com/cybozu-go/well"
 	"github.com/spf13/cobra"
 	"sigs.k8s.io/yaml"
 
@@ -48,37 +46,33 @@ It takes one or more JSON file names that were dumped by "collector show" comman
 			}
 		}
 
-		well.Go(func(ctx context.Context) error {
-			rules := make([]*redfish.CollectRule, len(args))
-			for i, fname := range args {
-				collected, err := collectOrLoad(ctx, fname, rootConfig.baseRuleFile)
-				if err != nil {
-					return err
-				}
-
-				metricRules := generateRule(collected.Data(), keyTypes, collected.Rule())
-				collectRule := &redfish.CollectRule{
-					TraverseRule: collected.Rule().TraverseRule,
-					MetricRules:  metricRules,
-				}
-				rules[i] = collectRule
-			}
-
-			mergedRule := mergeCollectRules(rules)
-
-			out, err := renderRule(mergedRule)
+		ctx := cmd.Context()
+		rules := make([]*redfish.CollectRule, len(args))
+		for i, fname := range args {
+			collected, err := collectOrLoad(ctx, fname, rootConfig.baseRuleFile)
 			if err != nil {
 				return err
 			}
-			_, err = os.Stdout.Write(out)
-			if err != nil {
-				return err
-			}
-			return nil
-		})
 
-		well.Stop()
-		return well.Wait()
+			metricRules := generateRule(collected.Data(), keyTypes, collected.Rule())
+			collectRule := &redfish.CollectRule{
+				TraverseRule: collected.Rule().TraverseRule,
+				MetricRules:  metricRules,
+			}
+			rules[i] = collectRule
+		}
+
+		mergedRule := mergeCollectRules(rules)
+
+		out, err := renderRule(mergedRule)
+		if err != nil {
+			return err
+		}
+		_, err = os.Stdout.Write(out)
+		if err != nil {
+			return err
+		}
+		return nil
 	},
 }
 
