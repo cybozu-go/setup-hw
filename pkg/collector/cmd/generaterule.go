@@ -69,10 +69,7 @@ It takes one or more JSON file names that were dumped by "collector show" comman
 			return err
 		}
 		_, err = os.Stdout.Write(out)
-		if err != nil {
-			return err
-		}
-		return nil
+		return err
 	},
 }
 

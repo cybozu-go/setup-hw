@@ -30,10 +30,11 @@ func racadm(ctx context.Context, args ...string) (string, error) {
 	return string(out), nil
 }
 
-func racadmRetry(ctx context.Context, args ...string) error {
+// racadmSet sets key to value with retries.
+func racadmSet(ctx context.Context, key, value string) error {
 	retries := 0
 RETRY:
-	_, err := lib.CommandOutput(ctx, racadmPath, args...)
+	_, err := lib.CommandOutput(ctx, racadmPath, "set", key, value)
 	if err == nil {
 		time.Sleep(1 * time.Second)
 		return nil
@@ -41,12 +42,12 @@ RETRY:
 
 	retries++
 	if retries == retryCount {
-		return err
+		return fmt.Errorf("failed to set %s: %w", key, err)
 	}
 
 	select {
 	case <-ctx.Done():
-		return ctx.Err()
+		return fmt.Errorf("failed to set %s: %w", key, ctx.Err())
 	case <-time.After(10 * time.Second):
 	}
 	goto RETRY
@@ -95,12 +96,12 @@ RETRY:
 //	Enabled
 
 func racadmGetConfig(ctx context.Context, key string) (string, error) {
-	out, err := lib.CommandOutput(ctx, racadmPath, "get", key)
+	out, err := racadm(ctx, "get", key)
 	if err != nil {
 		return "", fmt.Errorf("failed to get %s: %w", key, err)
 	}
 
-	return parseRacadmGetOutput(string(out), key)
+	return parseRacadmGetOutput(out, key)
 }
 
 func parseRacadmGetOutput(out, key string) (string, error) {
@@ -221,9 +222,8 @@ func racadmSetConfig(ctx context.Context, key, value string) (bool, error) {
 		return false, nil
 	}
 
-	err = racadmRetry(ctx, "set", key, value)
-	if err != nil {
-		return false, fmt.Errorf("failed to set %s: %w", key, err)
+	if err := racadmSet(ctx, key, value); err != nil {
+		return false, err
 	}
 	return true, nil
 }
@@ -532,10 +532,7 @@ func (dc *dellConfigurator) configFanSpeed(ctx context.Context) error {
 		return nil
 	}
 
-	if err := racadmRetry(ctx, "set", key, "0"); err != nil {
-		return fmt.Errorf("failed to set %s: %w", key, err)
-	}
-	return nil
+	return racadmSet(ctx, key, "0")
 }
 
 func (dc *dellConfigurator) configiDRAC(ctx context.Context) error {
@@ -651,10 +648,7 @@ func (dc *dellConfigurator) configIPMI(ctx context.Context) error {
 		return nil
 	}
 
-	if err := racadmRetry(ctx, "set", key, "1"); err != nil {
-		return fmt.Errorf("failed to set %s: %w", key, err)
-	}
-	return nil
+	return racadmSet(ctx, key, "1")
 }
 
 func (dc *dellConfigurator) configTimeServer(ctx context.Context) error {

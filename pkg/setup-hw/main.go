@@ -8,7 +8,6 @@ import (
 	"syscall"
 
 	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
 
 	"github.com/cybozu-go/setup-hw/config"
 	"github.com/cybozu-go/setup-hw/lib"
@@ -20,8 +19,6 @@ const (
 )
 
 func main() {
-	well.LogConfig{}.Apply()
-
 	ac, uc, err := config.LoadConfig()
 	if err != nil {
 		log.ErrorExit(err)
