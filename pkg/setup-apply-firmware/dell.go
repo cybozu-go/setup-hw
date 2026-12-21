@@ -10,12 +10,11 @@ import (
 	"time"
 
 	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
 )
 
 func setupDell(ctx context.Context, files []string) error {
 	for _, f := range files {
-		cmd := well.CommandContext(ctx, "/usr/bin/racadm", "update", "-f", f)
+		cmd := exec.CommandContext(ctx, "/usr/bin/racadm", "update", "-f", f)
 		buf := bytes.Buffer{}
 		cmd.Stdout = &buf
 		cmd.Stderr = &buf

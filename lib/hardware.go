@@ -5,8 +5,6 @@ import (
 	"context"
 	"os"
 	"strings"
-
-	"github.com/cybozu-go/well"
 )
 
 func CountCPUs() (int, error) {
@@ -29,7 +27,7 @@ func CountCPUs() (int, error) {
 }
 
 func CountMemoryModules(ctx context.Context) (int, error) {
-	out, err := well.CommandContext(ctx, "dmidecode", "-t", "memory").Output()
+	out, err := CommandOutput(ctx, "dmidecode", "-t", "memory")
 	if err != nil {
 		return -1, err
 	}
