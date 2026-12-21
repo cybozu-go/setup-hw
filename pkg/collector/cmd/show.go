@@ -1,14 +1,12 @@
 package cmd
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 	"regexp"
 	"strings"
 
 	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
 	"github.com/spf13/cobra"
 
 	"github.com/cybozu-go/setup-hw/gabs"
@@ -49,65 +47,61 @@ var showCmd = &cobra.Command{
 			showConfig.requiredRegexp = r
 		}
 
-		well.Go(func(ctx context.Context) error {
-			collected, err := collectOrLoad(ctx, showConfig.inputFile, rootConfig.baseRuleFile)
-			if err != nil {
-				return err
+		ctx := cmd.Context()
+		collected, err := collectOrLoad(ctx, showConfig.inputFile, rootConfig.baseRuleFile)
+		if err != nil {
+			return err
+		}
+
+		matchedRules := make(map[string]bool)
+		result := make(map[string]interface{})
+		for k, v := range collected.Data() {
+			if showConfig.ignoreRegexp != nil {
+				ignoreFields(v, showConfig.ignoreRegexp)
+			}
+			if showConfig.truncateArrays {
+				leaveFirstItem(v)
+			}
+			if showConfig.omitEmpty {
+				if omitEmpty(v) {
+					delete(collected.Data(), k)
+				}
+			}
+			if showConfig.pathsOnly {
+				result[k] = struct{}{}
+			} else {
+				result[k] = v.Data()
 			}
 
-			matchedRules := make(map[string]bool)
-			result := make(map[string]interface{})
-			for k, v := range collected.Data() {
-				if showConfig.ignoreRegexp != nil {
-					ignoreFields(v, showConfig.ignoreRegexp)
+			if showConfig.requiredRegexp != nil {
+				if !requiredFields(v, showConfig.requiredRegexp) {
+					delete(result, k)
+					continue
 				}
-				if showConfig.truncateArrays {
-					leaveFirstItem(v)
-				}
-				if showConfig.omitEmpty {
-					if omitEmpty(v) {
-						delete(collected.Data(), k)
-					}
-				}
-				if showConfig.pathsOnly {
-					result[k] = struct{}{}
-				} else {
-					result[k] = v.Data()
-				}
+			}
 
-				if showConfig.requiredRegexp != nil {
-					if !requiredFields(v, showConfig.requiredRegexp) {
+			if collected.Rule() != nil {
+				for _, r := range collected.Rule().MetricRules {
+					matched, _ := r.MatchPath(k)
+					if ok := matchedRules[r.Path]; matched && ok {
 						delete(result, k)
-						continue
 					}
-				}
-
-				if collected.Rule() != nil {
-					for _, r := range collected.Rule().MetricRules {
-						matched, _ := r.MatchPath(k)
-						if ok := matchedRules[r.Path]; matched && ok {
-							delete(result, k)
-						}
-						if matched {
-							matchedRules[r.Path] = true
-						}
+					if matched {
+						matchedRules[r.Path] = true
 					}
 				}
 			}
+		}
 
-			out, err := json.MarshalIndent(result, "", "    ")
-			if err != nil {
-				return err
-			}
-			_, err = os.Stdout.Write(out)
-			if err != nil {
-				return err
-			}
-			return nil
-		})
-
-		well.Stop()
-		return well.Wait()
+		out, err := json.MarshalIndent(result, "", "    ")
+		if err != nil {
+			return err
+		}
+		_, err = os.Stdout.Write(out)
+		if err != nil {
+			return err
+		}
+		return nil
 	},
 }
 
