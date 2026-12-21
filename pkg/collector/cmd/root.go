@@ -40,6 +40,9 @@ var rootCmd = &cobra.Command{
 func Execute() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	err := rootCmd.ExecuteContext(ctx)
+	if err == nil {
+		err = ctx.Err()
+	}
 	stop()
 	if err != nil {
 		fmt.Println(err)
