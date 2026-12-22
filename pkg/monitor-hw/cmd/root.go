@@ -8,7 +8,6 @@ import (
 	"syscall"
 
 	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
 	"github.com/spf13/cobra"
 
 	"github.com/cybozu-go/setup-hw/config"
@@ -36,11 +35,6 @@ var rootCmd = &cobra.Command{
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
 		// Validation of arguments has finished, so disable the usage message.
 		cmd.SilenceUsage = true
-
-		err := well.LogConfig{}.Apply()
-		if err != nil {
-			log.ErrorExit(err)
-		}
 	},
 
 	RunE: func(cmd *cobra.Command, args []string) error {
